@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>URL Statistics - Tiny URL</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+      padding: 40px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+      border-bottom: 2px solid #e0e0e0;
+      padding-bottom: 20px;
+    }
+
+    h1 {
+      color: #2c3e50;
+      margin: 0;
+      font-size: 2em;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #667eea;
+      text-decoration: none;
+      font-weight: 600;
+      transition: color 0.3s;
+    }
+
+    .back-link:hover {
+      color: #5568d3;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .refresh-btn,
+    .export-btn {
+      background-color: #667eea;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: background-color 0.3s, transform 0.2s;
+    }
+
+    .refresh-btn:hover,
+    .export-btn:hover {
+      background-color: #5568d3;
+      transform: translateY(-2px);
+    }
+
+    .refresh-btn:active,
+    .export-btn:active {
+      transform: translateY(0);
+    }
+
+    .stats-table {
+      width: 100%;
+      border-collapse: collapse;
+      background-color: white;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    .stats-table th,
+    .stats-table td {
+      padding: 15px;
+      text-align: left;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .stats-table th {
+      background-color: #f5f5f5;
+      font-weight: 600;
+      color: #2c3e50;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .stats-table tr:hover {
+      background-color: #f9f9f9;
+    }
+
+    .stats-table a {
+      color: #667eea;
+      text-decoration: none;
+      word-break: break-all;
+    }
+
+    .stats-table a:hover {
+      text-decoration: underline;
+    }
+
+    .url-cell {
+      max-width: 300px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: #667eea;
+    }
+
+    .spinner {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #667eea;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      animation: spin 1s linear infinite;
+      margin: 10px auto;
+    }
+
+    @keyframes spin {
+      0% {
+        transform: rotate(0deg);
+      }
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    .error {
+      color: #dc3545;
+      text-align: center;
+      padding: 20px;
+      background-color: #f8d7da;
+      border: 1px solid #f5c6cb;
+      border-radius: 6px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #7f8c8d;
+    }
+
+    .stats-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+
+    .stat-card {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      border-radius: 8px;
+      text-align: center;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .stat-label {
+      font-size: 14px;
+      opacity: 0.9;
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-size: 2em;
+      font-weight: bold;
+    }
+
+    .search-container {
+      margin-bottom: 20px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .search-input {
+      flex: 1;
+      padding: 10px 15px;
+      border: 2px solid #e0e0e0;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .clear-btn {
+      background-color: #7f8c8d;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background-color 0.3s;
+    }
+
+    .clear-btn:hover {
+      background-color: #5a6268;
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 20px;
+      }
+
+      .header {
+        flex-direction: column;
+        gap: 15px;
+        align-items: flex-start;
+      }
+
+      h1 {
+        font-size: 1.5em;
+      }
+
+      .controls {
+        flex-direction: column;
+      }
+
+      .refresh-btn,
+      .export-btn {
+        width: 100%;
+      }
+
+      .stats-table th,
+      .stats-table td {
+        padding: 10px;
+        font-size: 13px;
+      }
+
+      .url-cell {
+        max-width: 150px;
+      }
+
+      .stats-summary {
+        grid-template-columns: 1fr;
+      }
+
+      .search-container {
+        flex-direction: column;
+      }
+
+      .search-input,
+      .clear-btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>📊 All URL Statistics</h1>
+      </div>
+      <a href="/" class="back-link">← Back to Shortener</a>
+    </div>
+
+    <div id="loading" class="loading">
+      <div class="spinner"></div>
+      Loading statistics...
+    </div>
+
+    <div id="error" class="error" style="display: none;"></div>
+
+    <div id="statsContainer" style="display: none;">
+      <div class="stats-summary">
+        <div class="stat-card">
+          <div class="stat-label">Total URLs Created</div>
+          <div class="stat-value" id="totalUrls">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Clicks</div>
+          <div class="stat-value" id="totalClicks">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Average Clicks</div>
+          <div class="stat-value" id="avgClicks">0</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button onclick="loadStats()" class="refresh-btn">⟳ Refresh Statistics</button>
+        <button onclick="exportToCSV()" class="export-btn">⬇ Export to CSV</button>
+      </div>
+
+      <div class="search-container">
+        <input
+          type="text"
+          id="searchInput"
+          class="search-input"
+          placeholder="Search by original URL or short URL..."
+          onkeyup="filterTable()"
+        />
+        <button onclick="clearSearch()" class="clear-btn">Clear</button>
+      </div>
+
+      <div style="overflow-x: auto;">
+        <table class="stats-table">
+          <thead>
+            <tr>
+              <th>Original URL</th>
+              <th>Short URL</th>
+              <th>Clicks</th>
+              <th>Created</th>
+              <th>Last Updated</th>
+            </tr>
+          </thead>
+          <tbody id="statsTableBody">
+            <tr>
+              <td colspan="5" class="empty-state">Loading data...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allStats = [];
+
+    // Load statistics when page loads
+    document.addEventListener('DOMContentLoaded', loadStats);
+
+    async function loadStats() {
+      const loadingDiv = document.getElementById('loading');
+      const errorDiv = document.getElementById('error');
+      const containerDiv = document.getElementById('statsContainer');
+
+      loadingDiv.style.display = 'block';
+      errorDiv.style.display = 'none';
+      containerDiv.style.display = 'none';
+
+      try {
+        const response = await fetch('/api/stats');
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch statistics');
+        }
+
+        allStats = await response.json();
+        displayStats();
+        loadingDiv.style.display = 'none';
+        containerDiv.style.display = 'block';
+      } catch (error) {
+        console.error('Error loading statistics:', error);
+        loadingDiv.style.display = 'none';
+        errorDiv.style.display = 'block';
+        errorDiv.textContent =
+          'Failed to load statistics. Please try again later.';
+      }
+    }
+
+    function displayStats() {
+      const tbody = document.getElementById('statsTableBody');
+      const totalUrlsEl = document.getElementById('totalUrls');
+      const totalClicksEl = document.getElementById('totalClicks');
+      const avgClicksEl = document.getElementById('avgClicks');
+
+      if (allStats.length === 0) {
+        tbody.innerHTML =
+          '<tr><td colspan="5" class="empty-state">No URLs have been shortened yet</td></tr>';
+        totalUrlsEl.textContent = '0';
+        totalClicksEl.textContent = '0';
+        avgClicksEl.textContent = '0';
+        return;
+      }
+
+      tbody.innerHTML = '';
+
+      let totalClicks = 0;
+
+      allStats.forEach((item) => {
+        const row = document.createElement('tr');
+        const createdDate = new Date(item.createdAt).toLocaleString();
+        const updatedDate = new Date(item.updatedAt).toLocaleString();
+        const shortUrlPath = item.shortUrl.split('/').pop();
+
+        row.innerHTML = `
+          <td class="url-cell" title="${item.originalUrl}">
+            <a href="${item.originalUrl}" target="_blank">${item.originalUrl}</a>
+          </td>
+          <td>
+            <a href="${item.shortUrl}" target="_blank">${shortUrlPath}</a>
+          </td>
+          <td>${item.clicks}</td>
+          <td>${createdDate}</td>
+          <td>${updatedDate}</td>
+        `;
+
+        tbody.appendChild(row);
+        totalClicks += item.clicks;
+      });
+
+      // Update summary cards
+      totalUrlsEl.textContent = allStats.length;
+      totalClicksEl.textContent = totalClicks;
+      avgClicksEl.textContent = Math.round(totalClicks / allStats.length);
+    }
+
+    function filterTable() {
+      const searchInput = document
+        .getElementById('searchInput')
+        .value.toLowerCase();
+      const tbody = document.getElementById('statsTableBody');
+      const rows = tbody.getElementsByTagName('tr');
+
+      Array.from(rows).forEach((row) => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(searchInput) ? '' : 'none';
+      });
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      filterTable();
+    }
+
+    function exportToCSV() {
+      if (allStats.length === 0) {
+        alert('No data to export');
+        return;
+      }
+
+      let csv = 'Original URL,Short URL,Clicks,Created,Last Updated\n';
+
+      allStats.forEach((item) => {
+        const shortUrlPath = item.shortUrl.split('/').pop();
+        const createdDate = new Date(item.createdAt).toLocaleString();
+        const updatedDate = new Date(item.updatedAt).toLocaleString();
+
+        // Escape quotes in URLs
+        const originalUrl = `"${item.originalUrl.replace(/"/g, '""')}"`;
+        const shortUrl = `"${shortUrlPath}"`;
+
+        csv += `${originalUrl},${shortUrl},${item.clicks},"${createdDate}","${updatedDate}"\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tiny-url-stats-${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
